@@ -93,7 +93,24 @@
       background: var(--accent-hover);
     }
 
-    button:disabled {
+    .select-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+
+    select {
+      background: #282e3a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled, select:disabled {
       opacity: 0.55;
       cursor: not-allowed;
     }
@@ -149,6 +166,15 @@
 
     <button id="playPauseBtn" class="primary">Pausa</button>
     <button id="restartBtn">Reiniciar</button>
+    <label class="select-box">
+      Marca de agua
+      <select id="watermarkSelect">
+        <option value="right">Arriba a la derecha</option>
+        <option value="left">Arriba a la izquierda</option>
+        <option value="none">Sin marca</option>
+      </select>
+    </label>
+
     <button id="exportHorizontalBtn">Generar video horizontal (16:9)</button>
     <button id="exportReelBtn">Generar reel vertical (9:16)</button>
 
@@ -181,6 +207,9 @@
 
       // Corazón que sale sobre Shora en la escena 4
       heart:             './assets/Shora/heart.webp',
+
+      // Marca de agua
+      marca:             './assets/marca/logo.png',
 
       // Midgard — UNA imagen completa por escena (assets\Midgard)
       // Si alguna escena repite la misma imagen, puedes poner la misma ruta.
@@ -306,6 +335,14 @@
         }
       },
 
+      // Marca de agua, en píxeles del video final.
+      // En el reel va más abajo para que no la tapen los botones de Instagram/TikTok
+      watermark: {
+        opacity: 0.5,
+        horizontal: { size: 170, marginX: 36, marginY: 32 },
+        reel:       { size: 190, marginX: 40, marginY: 220 }
+      },
+
       // Escenas: aquí se define qué fondo y qué hombre van en cada escena
       scenes: {
         1: { bg: 'fondo1', hombre: 'hombre1', tintColor: '#c8f0ff', tintAlpha: 0.15, bgBlur: 6, bgBrightness: 1.12 },
@@ -320,7 +357,7 @@
       'hombre1', 'hombre2', 'hombre3', 'hombre4',
       'chica_risa', 'chica_voltea', 'chica_senala',
       'chica_dispara', 'chica_abrazo', 'chica_abrazo_ojos', 'chica_muerde',
-      'heart'
+      'heart', 'marca'
     ];
 
     const TIMELINE = [
@@ -357,10 +394,12 @@
     // Formato activo y encuadre de la escena que se está dibujando
     const stageWrap = document.querySelector('.stage-wrap');
     let format = null;
+    let formatName = null;
     let view = null;
     const bgCache = {};
 
     function setFormat(name) {
+      formatName = name;
       format = CONFIG.formats[name];
       for (const c of [canvas, tintCanvas]) {
         c.width = format.width;
@@ -394,6 +433,7 @@
     const restartBtn = document.getElementById('restartBtn');
     const exportHorizontalBtn = document.getElementById('exportHorizontalBtn');
     const exportReelBtn = document.getElementById('exportReelBtn');
+    const watermarkSelect = document.getElementById('watermarkSelect');
     const exportInfo = document.getElementById('exportInfo');
     const scrubber = document.getElementById('scrubber');
     const sceneLabel = document.getElementById('sceneLabel');
@@ -687,7 +727,7 @@
       ], { type: 'video/mp4' });
     }
 
-    async function exportVideo(formatName) {
+    async function exportVideo(targetFormat) {
       if (location.protocol === 'file:') {
         alert('El navegador no permite generar el video si abres el HTML directamente.\n\nCierra esta página y ábrela con "Abrir animacion.bat".');
         return;
@@ -701,13 +741,13 @@
         return;
       }
 
-      const controls = document.querySelectorAll('.controls button, .controls input');
+      const controls = document.querySelectorAll('.controls button, .controls input, .controls select');
       const prevPlaying = isPlaying;
       controls.forEach((el) => { el.disabled = true; });
       isPlaying = false;
       isExporting = true;
       audioEl.pause();
-      setFormat(formatName);
+      setFormat(targetFormat);
 
       try {
         const audio = hasAudio ? await encodeAudio() : null;
@@ -995,6 +1035,26 @@
       ctx.restore();
     }
 
+    // Capa 5: Marca de agua (fija, sin tinte y por encima de todo)
+    function drawWatermark() {
+      const img = assets.marca;
+      const side = watermarkSelect.value;
+      if (!img || side === 'none') return;
+
+      const { size, marginX, marginY } = CONFIG.watermark[formatName];
+      const scale = size / Math.max(img.width, img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      const x = side === 'left' ? marginX : format.width - marginX - w;
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = CONFIG.watermark.opacity;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, x, marginY, w, h);
+      ctx.restore();
+    }
+
     function render(t) {
       const seg = getSegment(t);
       const sceneCfg = CONFIG.scenes[seg.scene];
@@ -1011,6 +1071,8 @@
       // 4. Efectos
       if (seg.scene === 3) drawMuzzleFlash(seg, chicaInfo);
       if (seg.scene === 4) drawScene4Hearts(t);
+      // 5. Marca de agua
+      drawWatermark();
 
       sceneLabel.textContent = `Escena ${seg.scene}`;
       timeLabel.textContent = `${t.toFixed(2)} / ${CONFIG.duration.toFixed(2)} s`;

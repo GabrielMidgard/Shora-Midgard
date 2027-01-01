@@ -34,6 +34,7 @@ Abre la dirección que aparece en la terminal, normalmente <http://localhost:876
 | **Cargar/reemplazar audio** | Cambia el audio solo durante la sesión. |
 | **Pausa / Reproducir** | Detiene o continúa la animación. |
 | **Reiniciar** | Vuelve al segundo 0. Si al abrir la página no hay sonido, púlsalo: el navegador no reproduce audio hasta que haces clic. |
+| **Marca de agua** | Pone el logo arriba a la derecha, arriba a la izquierda o lo quita. Lo que ves en la vista previa es lo que sale en el video. |
 | **Generar video horizontal (16:9)** | Descarga un MP4 de 1920×1080. |
 | **Generar reel vertical (9:16)** | Descarga un MP4 de 1080×1920. |
 | **Barra de tiempo** | Salta a cualquier momento. Al lado se ven la escena y el tiempo actual. |
@@ -51,6 +52,7 @@ assets/
   Shora/                Poses de Shora y heart.webp
   fondos/               Un fondo por escena
   audio/                Pista de audio
+  marca/                Logo de la marca de agua
 ```
 
 En `assets/Shora/` también hay poses alternativas que la animación no usa.
@@ -76,6 +78,7 @@ En `assets/Shora/` también hay poses alternativas que la animación no usa.
 2. **Midgard**, con una respiración sutil.
 3. **Shora**, con un rebote continuo de estirar y encoger (*squash & stretch*).
 4. **Efectos**: fogonazos en la escena 3 y corazones en la 4.
+5. **Marca de agua**, fija y semitransparente.
 
 Los personajes se dibujan primero en un canvas auxiliar para teñirlos con el color de cada escena sin afectar al fondo.
 
@@ -105,6 +108,7 @@ Todo se ajusta al inicio del script de `animacion.html`:
 | Momentos, poses y lados | `TIMELINE` |
 | Fondo, tinte y desenfoque por escena | `CONFIG.scenes` |
 | Tamaño, posición y ritmo de los corazones | `CONFIG.scene4` |
+| Opacidad, tamaño y margen de la marca de agua | `CONFIG.watermark` |
 | Encuadre del reel | `CONFIG.formats.reel` |
 
 En el reel, baja `camW` para ver más grandes a los personajes o súbelo para alejarlos. `camX` mueve la cámara a los lados.
