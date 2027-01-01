@@ -1,0 +1,1047 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animación 2D — Midgard & Shora</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1b1f27;
+      --border: #2e3440;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #ff6b9d;
+      --accent-hover: #ff85ad;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .stage-wrap {
+      width: 100%;
+      max-width: 1280px;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .controls {
+      width: 100%;
+      max-width: 1280px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 14px;
+    }
+
+    button, label.file-btn {
+      background: #282e3a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 13px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease;
+    }
+
+    button:hover, label.file-btn:hover {
+      background: #333b4a;
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #160c11;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .timeline-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    input[type="range"] {
+      width: 220px;
+      accent-color: var(--accent);
+    }
+
+    .status {
+      width: 100%;
+      max-width: 1280px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Animación 2D — Midgard & Shora (60 fps · 9.7 s)</h1>
+
+  <div class="stage-wrap">
+    <canvas id="stage" width="1920" height="1080"></canvas>
+  </div>
+
+  <div class="controls">
+    <label class="file-btn">
+      Cargar/reemplazar sprites manualmente
+      <input id="spriteInput" type="file" accept="image/*" multiple />
+    </label>
+
+    <label class="file-btn">
+      Cargar/reemplazar audio
+      <input id="audioInput" type="file" accept="audio/*" />
+    </label>
+
+    <button id="playPauseBtn" class="primary">Pausa</button>
+    <button id="restartBtn">Reiniciar</button>
+    <button id="exportHorizontalBtn">Generar video horizontal (16:9)</button>
+    <button id="exportReelBtn">Generar reel vertical (9:16)</button>
+
+    <div class="timeline-box">
+      <span id="sceneLabel">Escena 1</span>
+      <input id="scrubber" type="range" min="0" max="9.7" step="0.01" value="0" />
+      <span id="timeLabel">0.00 / 9.70 s</span>
+    </div>
+  </div>
+
+  <div class="status">
+    <span id="loadedInfo">Cargando assets desde ./assets/...</span>
+    <span id="exportInfo" role="status"></span>
+    <span id="audioInfo">Audio: cargando ./assets/audio/...</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // AUTO_LOAD — Cambia aquí el nombre/extensión exacto de tus archivos
+    // =========================================================================
+    const AUTO_LOAD = {
+      // Shora
+      chica_risa:        './assets/Shora/1.webp',
+      chica_voltea:      './assets/Shora/2.webp',
+      chica_senala:      './assets/Shora/10.webp',
+      chica_dispara:     './assets/Shora/6.webp',
+      chica_abrazo:      './assets/Shora/7.webp',
+      chica_abrazo_ojos: './assets/Shora/7.webp',
+      chica_muerde:      './assets/Shora/7.webp',
+
+      // Corazón que sale sobre Shora en la escena 4
+      heart:             './assets/Shora/heart.webp',
+
+      // Midgard — UNA imagen completa por escena (assets\Midgard)
+      // Si alguna escena repite la misma imagen, puedes poner la misma ruta.
+      hombre1:           './assets/Midgard/1.webp',
+      hombre2:           './assets/Midgard/2.webp',
+      hombre3:           './assets/Midgard/3.webp',
+      hombre4:           './assets/Midgard/4.webp',
+
+      // Fondos — UNO por escena
+      fondo1:            './assets/fondos/fondo1.png',
+      fondo2:            './assets/fondos/fondo2.png',
+      fondo3:            './assets/fondos/fondo3.png',
+      fondo4:            './assets/fondos/fondo4.png'
+    };
+
+    const AUTO_AUDIO = './assets/audio/audio Shora.mp3';
+
+    // =========================================================================
+    // CONFIG — Ajusta estos valores si tus sprites quedan desalineados
+    // =========================================================================
+    const CONFIG = {
+      width: 1280,
+      height: 720,
+      duration: 9.7,
+      fps: 60,
+
+      // Hombre (Midgard): x de 490 a 880, cabeza en y=48, cortado por el borde inferior
+      hombre: {
+        xMin: 490,
+        xMax: 880,
+        headY: 48,
+        offsetX: 0,
+        offsetY: 0,
+        breathCycle: 2.4,
+        breathMin: 1.0,
+        breathMax: 1.005
+      },
+
+      // Ajuste fino por cada imagen de Midgard si alguna tiene márgenes distintos
+      hombreOffsets: {
+        hombre1: { x: 0, y: 0, scale: 1 },
+        hombre2: { x: 0, y: 0, scale: 1 },
+        hombre3: { x: 0, y: 0, scale: 1 },
+        hombre4: { x: 0, y: 0, scale: 1 }
+      },
+
+      // Chica (Shora) IZQUIERDA: x de 205 a 565, cabeza en y=250
+      chicaLeft: {
+        xMin: 205,
+        xMax: 565,
+        headY: 250,
+        offsetX: 0,
+        offsetY: 0
+      },
+
+      // Chica (Shora) DERECHA: cuerpo x de 650 a 950, cabeza en y=270; arma hasta x=1220
+      chicaRight: {
+        bodyXMin: 650,
+        bodyXMax: 950,
+        maxReachX: 1220,
+        headY: 270,
+        offsetX: 0,
+        offsetY: 0
+      },
+
+      // Ajustes finos por pose individual de Shora
+      poseOffsets: {
+        chica_risa:        { x: 0, y: 0, scale: 1 },
+        chica_voltea:      { x: 0, y: 0, scale: 1 },
+        chica_senala:      { x: 0, y: 0, scale: 1 },
+        chica_dispara:     { x: 0, y: 0, scale: 1 },
+        chica_abrazo:      { x: 0, y: 0, scale: 1 },
+        chica_abrazo_ojos: { x: 0, y: 0, scale: 1 },
+        chica_muerde:      { x: 0, y: 0, scale: 1 }
+      },
+
+      // Rebote continuo de la chica (squash & stretch)
+      chicaMotion: {
+        cycle: 0.33,
+        scaleYMin: 0.97,
+        scaleYMax: 1.03,
+        rotDeg: 1.5
+      },
+
+      // Efectos Escena 3 (fogonazo y retroceso)
+      scene3: {
+        flashInterval: 0.16,
+        flashDuration: 0.05,
+        recoilPx: 6,
+        // Ajustado para quedar justo en la punta del cañón en ambos lados
+        muzzleNormX: 0.99,
+        muzzleNormY: 0.81,
+        muzzleOffsetX: 0,
+        muzzleOffsetY: 0
+      },
+
+      // Efectos Escena 4 (corazones sobre la cabeza de Shora)
+      scene4: {
+        heartInterval: 0.5,
+        heartDuration: 0.4,
+        heartX: 370,
+        heartY: 195,
+        heartWidth: 120,
+        heartRisePx: 25
+      },
+
+      // Formatos de salida. Los personajes se colocan siempre en coordenadas de 1280×720;
+      // cada formato define qué franja horizontal de ese espacio se ve en cada escena:
+      //   camX / camW = borde izquierdo y ancho visible
+      //   chicaLeftX / chicaRightX = desplazamiento de Shora según el lado en que esté
+      //   bgFocusX = punto del fondo (0 a 1) que queda centrado
+      formats: {
+        horizontal: {
+          width: 1920, height: 1080, fileName: 'animacion_midgard_shora_horizontal',
+          default: { camX: 0, camW: 1280, chicaLeftX: 0, chicaRightX: 0, bgFocusX: 0.5 }
+        },
+        reel: {
+          width: 1080, height: 1920, fileName: 'animacion_midgard_shora_reel',
+          1: { camX: 278, camW: 510, chicaLeftX: 15, chicaRightX: 0, bgFocusX: 0.28 },
+          2: { camX: 450, camW: 500, chicaLeftX: 325, chicaRightX: -85, bgFocusX: 0.25 },
+          3: { camX: 440, camW: 520, chicaLeftX: 355, chicaRightX: -125, bgFocusX: 0.27 },
+          4: { camX: 278, camW: 510, chicaLeftX: 15, chicaRightX: 0, bgFocusX: 0.5 }
+        }
+      },
+
+      // Escenas: aquí se define qué fondo y qué hombre van en cada escena
+      scenes: {
+        1: { bg: 'fondo1', hombre: 'hombre1', tintColor: '#c8f0ff', tintAlpha: 0.15, bgBlur: 6, bgBrightness: 1.12 },
+        2: { bg: 'fondo2', hombre: 'hombre2', tintColor: '#ffd447', tintAlpha: 0.22, bgBlur: 6, bgBrightness: 1.10 },
+        3: { bg: 'fondo3', hombre: 'hombre3', tintColor: '#ff7b29', tintAlpha: 0.25, bgBlur: 2, bgBrightness: 1.06 },
+        4: { bg: 'fondo4', hombre: 'hombre4', tintColor: '#d855c9', tintAlpha: 0.45, bgBlur: 6, bgBrightness: 1.08 }
+      }
+    };
+
+    const EXPECTED_ASSETS = [
+      'fondo1', 'fondo2', 'fondo3', 'fondo4',
+      'hombre1', 'hombre2', 'hombre3', 'hombre4',
+      'chica_risa', 'chica_voltea', 'chica_senala',
+      'chica_dispara', 'chica_abrazo', 'chica_abrazo_ojos', 'chica_muerde',
+      'heart'
+    ];
+
+    const TIMELINE = [
+      // Escena 1
+      { start: 0.00, end: 1.15, scene: 1, sprite: 'chica_risa',        side: 'LEFT',  flip: false },
+      { start: 1.15, end: 1.83, scene: 1, sprite: 'chica_voltea',      side: 'LEFT',  flip: false },
+      { start: 1.83, end: 2.29, scene: 1, sprite: 'chica_risa',        side: 'LEFT',  flip: false },
+      // Escena 2
+      { start: 2.29, end: 3.54, scene: 2, sprite: 'chica_senala',      side: 'RIGHT', flip: false },
+      { start: 3.54, end: 4.79, scene: 2, sprite: 'chica_senala',      side: 'LEFT',  flip: true  },
+      // Escena 3
+      { start: 4.79, end: 5.17, scene: 3, sprite: 'chica_dispara',     side: 'RIGHT', flip: false },
+      { start: 5.17, end: 5.63, scene: 3, sprite: 'chica_dispara',     side: 'LEFT',  flip: true  },
+      { start: 5.63, end: 6.71, scene: 3, sprite: 'chica_dispara',     side: 'RIGHT', flip: false },
+      // Escena 4
+      { start: 6.71, end: 7.35, scene: 4, sprite: 'chica_abrazo',      side: 'LEFT',  flip: false },
+      { start: 7.35, end: 7.95, scene: 4, sprite: 'chica_abrazo_ojos', side: 'LEFT',  flip: false },
+      { start: 7.95, end: 8.50, scene: 4, sprite: 'chica_abrazo',      side: 'LEFT',  flip: false },
+      { start: 8.50, end: 8.79, scene: 4, sprite: 'chica_muerde',      side: 'LEFT',  flip: false },
+      { start: 8.79, end: 9.00, scene: 4, sprite: 'chica_abrazo',      side: 'LEFT',  flip: false },
+      { start: 9.00, end: 9.21, scene: 4, sprite: 'chica_muerde',      side: 'LEFT',  flip: false },
+      { start: 9.21, end: 9.70, scene: 4, sprite: 'chica_abrazo',      side: 'LEFT',  flip: false }
+    ];
+
+    // =========================================================================
+    // Canvas y estado
+    // =========================================================================
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    const tintCanvas = document.createElement('canvas');
+    const tintCtx = tintCanvas.getContext('2d');
+
+    // Formato activo y encuadre de la escena que se está dibujando
+    const stageWrap = document.querySelector('.stage-wrap');
+    let format = null;
+    let view = null;
+    const bgCache = {};
+
+    function setFormat(name) {
+      format = CONFIG.formats[name];
+      for (const c of [canvas, tintCanvas]) {
+        c.width = format.width;
+        c.height = format.height;
+      }
+      for (const key of Object.keys(bgCache)) delete bgCache[key];
+      stageWrap.style.aspectRatio = `${format.width} / ${format.height}`;
+      stageWrap.style.maxWidth = format.height > format.width
+        ? `calc(80vh * ${format.width / format.height})`
+        : '';
+    }
+
+    // Pasa de coordenadas 1280×720 a píxeles, con el suelo pegado al borde inferior
+    function applyView(target) {
+      const k = format.width / view.camW;
+      target.setTransform(k, 0, 0, k, -view.camX * k, format.height - CONFIG.height * k);
+    }
+
+    const assets = {};
+    let isExporting = false;
+    let isPlaying = true;
+    let currentTime = 0;
+    let lastTimestamp = null;
+
+    const audioEl = new Audio();
+    let hasAudio = false;
+
+    const spriteInput = document.getElementById('spriteInput');
+    const audioInput = document.getElementById('audioInput');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const exportHorizontalBtn = document.getElementById('exportHorizontalBtn');
+    const exportReelBtn = document.getElementById('exportReelBtn');
+    const exportInfo = document.getElementById('exportInfo');
+    const scrubber = document.getElementById('scrubber');
+    const sceneLabel = document.getElementById('sceneLabel');
+    const timeLabel = document.getElementById('timeLabel');
+    const loadedInfo = document.getElementById('loadedInfo');
+    const audioInfo = document.getElementById('audioInfo');
+
+    // =========================================================================
+    // Carga automática desde ./assets/
+    // =========================================================================
+    function updateLoadedInfo() {
+      const found = EXPECTED_ASSETS.filter((k) => Boolean(assets[k])).length;
+      loadedInfo.textContent = `Imágenes cargadas: ${found} / ${EXPECTED_ASSETS.length}`;
+    }
+
+    function autoLoadAssets() {
+      Object.entries(AUTO_LOAD).forEach(([key, path]) => {
+        if (!path) return;
+        const img = new Image();
+        img.onload = () => {
+          assets[key] = img;
+          updateLoadedInfo();
+        };
+        img.onerror = () => {
+          updateLoadedInfo();
+        };
+        img.src = path;
+      });
+
+      if (AUTO_AUDIO) {
+        audioEl.src = AUTO_AUDIO;
+        audioEl.addEventListener('canplaythrough', () => {
+          hasAudio = true;
+          audioInfo.textContent = `Audio cargado: ${AUTO_AUDIO}`;
+        }, { once: true });
+        audioEl.addEventListener('error', () => {
+          audioInfo.textContent = `No se encontró "${AUTO_AUDIO}". Puedes cargarlo manualmente con el botón.`;
+        }, { once: true });
+      }
+    }
+
+    // Carga manual de respaldo
+    function normalizeName(filename) {
+      return filename.replace(/\.[^/.]+$/, '').trim().toLowerCase();
+    }
+
+    spriteInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach((file) => {
+        const key = normalizeName(file.name);
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          assets[key] = img;
+          updateLoadedInfo();
+        };
+        img.src = url;
+      });
+    });
+
+    audioInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      audioEl.src = URL.createObjectURL(file);
+      hasAudio = true;
+      audioInfo.textContent = `Audio cargado: ${file.name}`;
+      if (isPlaying) {
+        audioEl.currentTime = currentTime;
+        audioEl.play().catch(() => {});
+      }
+    });
+
+    // =========================================================================
+    // Controles
+    // =========================================================================
+    playPauseBtn.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? 'Pausa' : 'Reproducir';
+      if (hasAudio) {
+        if (isPlaying) {
+          audioEl.currentTime = currentTime;
+          audioEl.play().catch(() => {});
+        } else {
+          audioEl.pause();
+        }
+      }
+    });
+
+    restartBtn.addEventListener('click', () => {
+      currentTime = 0;
+      if (hasAudio) {
+        audioEl.currentTime = 0;
+        if (isPlaying) audioEl.play().catch(() => {});
+      }
+      render(currentTime);
+    });
+
+    scrubber.addEventListener('input', (e) => {
+      currentTime = parseFloat(e.target.value);
+      if (hasAudio) audioEl.currentTime = currentTime;
+      render(currentTime);
+    });
+
+    // =========================================================================
+    // Exportación de video MP4 (H.264 + AAC)
+    // Se genera fotograma a fotograma, no grabando en tiempo real: siempre salen
+    // todos los fotogramas aunque el equipo vaya lento.
+    // =========================================================================
+    const AUDIO_RATE = 48000;
+
+    // Audio de la animación, recortado o rellenado con silencio a la duración exacta
+    async function decodeAudio() {
+      const data = await (await fetch(audioEl.src)).arrayBuffer();
+      const offline = new OfflineAudioContext(2, Math.round(CONFIG.duration * AUDIO_RATE), AUDIO_RATE);
+      const source = offline.createBufferSource();
+      source.buffer = await offline.decodeAudioData(data);
+      source.connect(offline.destination);
+      source.start();
+      return offline.startRendering();
+    }
+
+    // Recoge lo que produce un codificador de WebCodecs
+    function createTrack(Encoder, config) {
+      const track = { samples: [], description: null, error: null };
+      track.encoder = new Encoder({
+        output: (chunk, meta) => {
+          const data = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(data);
+          track.samples.push({ data, key: chunk.type === 'key' });
+          const description = meta?.decoderConfig?.description;
+          if (description) {
+            track.description = ArrayBuffer.isView(description)
+              ? new Uint8Array(description.buffer, description.byteOffset, description.byteLength).slice()
+              : new Uint8Array(description).slice();
+            track.colorSpace = meta.decoderConfig.colorSpace;
+          }
+        },
+        error: (err) => { track.error = err; }
+      });
+      track.encoder.configure(config);
+      return track;
+    }
+
+    async function encodeAudio() {
+      const buffer = await decodeAudio();
+      const track = createTrack(AudioEncoder, {
+        codec: 'mp4a.40.2', sampleRate: AUDIO_RATE, numberOfChannels: 2, bitrate: 192_000
+      });
+      const block = 1024;
+      for (let pos = 0; pos < buffer.length; pos += block) {
+        const planes = new Float32Array(block * 2);
+        planes.set(buffer.getChannelData(0).subarray(pos, pos + block), 0);
+        planes.set(buffer.getChannelData(1).subarray(pos, pos + block), block);
+        const audioData = new AudioData({
+          format: 'f32-planar', sampleRate: AUDIO_RATE, numberOfFrames: block, numberOfChannels: 2,
+          timestamp: Math.round((pos / AUDIO_RATE) * 1e6), data: planes
+        });
+        track.encoder.encode(audioData);
+        audioData.close();
+      }
+      await track.encoder.flush();
+      track.encoder.close();
+      return track;
+    }
+
+    async function encodeVideo() {
+      const track = createTrack(VideoEncoder, {
+        codec: 'avc1.64002A', width: format.width, height: format.height,
+        bitrate: 16_000_000, framerate: CONFIG.fps, avc: { format: 'avc' }
+      });
+      const { encoder } = track;
+      const total = Math.round(CONFIG.duration * CONFIG.fps);
+
+      for (let i = 0; i < total; i++) {
+        if (track.error) throw track.error;
+        currentTime = i / CONFIG.fps;
+        render(currentTime);
+        const frame = new VideoFrame(canvas, {
+          timestamp: Math.round((i / CONFIG.fps) * 1e6),
+          duration: Math.round(1e6 / CONFIG.fps)
+        });
+        encoder.encode(frame, { keyFrame: i % (CONFIG.fps * 2) === 0 });
+        frame.close();
+        exportInfo.textContent = `Generando video... ${Math.floor((i / total) * 100)} %`;
+
+        // Esperar al codificador si se acumula trabajo; así la página sigue respondiendo
+        while (encoder.encodeQueueSize > 4 && !track.error) {
+          await new Promise((resolve) => {
+            encoder.addEventListener('dequeue', resolve, { once: true });
+            setTimeout(resolve, 200);
+          });
+        }
+      }
+      await encoder.flush();
+      encoder.close();
+      if (track.error) throw track.error;
+      if (track.samples.length !== total) {
+        throw new Error(`se codificaron ${track.samples.length} de ${total} fotogramas`);
+      }
+      return track;
+    }
+
+    // ---- Empaquetado MP4 ----
+    const u8 = (...v) => new Uint8Array(v);
+    const u16 = (...v) => u8(...v.flatMap((n) => [(n >> 8) & 255, n & 255]));
+    const u32 = (...v) => {
+      const out = new DataView(new ArrayBuffer(v.length * 4));
+      v.forEach((n, i) => out.setUint32(i * 4, n));
+      return new Uint8Array(out.buffer);
+    };
+    const str = (text) => new TextEncoder().encode(text);
+
+    function concat(parts) {
+      const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+      let pos = 0;
+      for (const part of parts) { out.set(part, pos); pos += part.length; }
+      return out;
+    }
+
+    function box(type, ...parts) {
+      const body = concat(parts);
+      return concat([u32(body.length + 8), str(type), body]);
+    }
+
+    const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+
+    function videoEntry(track) {
+      const cs = track.colorSpace || {};
+      const primaries = { bt709: 1, bt470bg: 5, smpte170m: 6 }[cs.primaries];
+      const transfer = { bt709: 1, smpte170m: 6, 'iec61966-2-1': 13 }[cs.transfer];
+      const matrix = { bt709: 1, bt470bg: 5, smpte170m: 6 }[cs.matrix];
+      const colr = primaries && transfer && matrix
+        ? box('colr', str('nclx'), u16(primaries, transfer, matrix), u8(cs.fullRange ? 128 : 0))
+        : u8();
+      return box('avc1',
+        u8(0, 0, 0, 0, 0, 0), u16(1), new Uint8Array(16), u16(format.width, format.height),
+        u32(0x480000, 0x480000, 0), u16(1), new Uint8Array(32), u16(24, 0xffff),
+        box('avcC', track.description), colr);
+    }
+
+    function audioEntry(track) {
+      const asc = track.description;
+      const decoderSpecific = concat([u8(5, asc.length), asc]);
+      const decoderConfig = concat([
+        u8(4, 13 + decoderSpecific.length, 0x40, 0x15, 0, 0, 0), u32(192000, 192000), decoderSpecific
+      ]);
+      const es = concat([u8(3, 3 + decoderConfig.length + 3, 0, 1, 0), decoderConfig, u8(6, 1, 2)]);
+      return box('mp4a',
+        u8(0, 0, 0, 0, 0, 0), u16(1), new Uint8Array(8), u16(2, 16, 0, 0), u32(AUDIO_RATE * 65536),
+        box('esds', u32(0), es));
+    }
+
+    function trackBox(id, track, info, chunkOffset) {
+      const { samples } = track;
+      const movieDuration = Math.round(CONFIG.duration * 1000);
+      const keys = samples.flatMap((sample, i) => (sample.key ? [i + 1] : []));
+      return box('trak',
+        box('tkhd', u32(3, 0, 0, id, 0, movieDuration, 0, 0), u16(0, 0, info.video ? 0 : 0x100, 0), MATRIX,
+          u32(info.video ? format.width * 65536 : 0, info.video ? format.height * 65536 : 0)),
+        box('edts', box('elst', u32(0, 1, movieDuration, 0, 0x10000))),
+        box('mdia',
+          box('mdhd', u32(0, 0, 0, info.timescale, samples.length * info.delta), u16(0x55c4, 0)),
+          box('hdlr', u32(0, 0), str(info.video ? 'vide' : 'soun'), u32(0, 0, 0), u8(0)),
+          box('minf',
+            info.video ? box('vmhd', u32(1, 0, 0)) : box('smhd', u32(0, 0)),
+            box('dinf', box('dref', u32(0, 1), box('url ', u32(1)))),
+            box('stbl',
+              box('stsd', u32(0, 1), info.video ? videoEntry(track) : audioEntry(track)),
+              box('stts', u32(0, 1, samples.length, info.delta)),
+              info.video ? box('stss', u32(0, keys.length, ...keys)) : u8(),
+              box('stsc', u32(0, 1, 1, samples.length, 1)),
+              box('stsz', u32(0, 0, samples.length, ...samples.map((sample) => sample.data.length))),
+              box('stco', u32(0, 1, chunkOffset))))));
+    }
+
+    function buildMp4(video, audio) {
+      const ftyp = box('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'));
+      const size = (track) => track.samples.reduce((sum, sample) => sum + sample.data.length, 0);
+      const videoSize = size(video);
+      const moov = (dataStart) => box('moov',
+        box('mvhd', u32(0, 0, 0, 1000, Math.round(CONFIG.duration * 1000), 0x10000), u16(0x100, 0), u32(0, 0),
+          MATRIX, u32(0, 0, 0, 0, 0, 0), u32(3)),
+        trackBox(1, video, { video: true, timescale: CONFIG.fps * 256, delta: 256 }, dataStart),
+        audio ? trackBox(2, audio, { video: false, timescale: AUDIO_RATE, delta: 1024 }, dataStart + videoSize) : u8());
+
+      const dataStart = ftyp.length + moov(0).length + 8;
+      const samples = [...video.samples, ...(audio ? audio.samples : [])].map((sample) => sample.data);
+      return new Blob([
+        ftyp, moov(dataStart),
+        u32(videoSize + (audio ? size(audio) : 0) + 8), str('mdat'), ...samples
+      ], { type: 'video/mp4' });
+    }
+
+    async function exportVideo(formatName) {
+      if (location.protocol === 'file:') {
+        alert('El navegador no permite generar el video si abres el HTML directamente.\n\nCierra esta página y ábrela con "Abrir animacion.bat".');
+        return;
+      }
+      if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') {
+        alert('Tu navegador no puede generar el video. Usa Chrome o Edge actualizado.');
+        return;
+      }
+      if (EXPECTED_ASSETS.some((key) => !assets[key])) {
+        alert('Todavía faltan imágenes por cargar. Espera un momento o revisa la carpeta assets.');
+        return;
+      }
+
+      const controls = document.querySelectorAll('.controls button, .controls input');
+      const prevPlaying = isPlaying;
+      controls.forEach((el) => { el.disabled = true; });
+      isPlaying = false;
+      isExporting = true;
+      audioEl.pause();
+      setFormat(formatName);
+
+      try {
+        const audio = hasAudio ? await encodeAudio() : null;
+        const blob = buildMp4(await encodeVideo(), audio);
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${format.fileName}.mp4`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        exportInfo.textContent = `Listo: ${a.download} (en Descargas)`;
+      } catch (err) {
+        console.error(err);
+        exportInfo.textContent = `No se pudo generar el video: ${err.message}.`;
+      } finally {
+        setFormat('horizontal');
+        controls.forEach((el) => { el.disabled = false; });
+        isExporting = false;
+        currentTime = 0;
+        isPlaying = prevPlaying;
+        if (hasAudio) {
+          audioEl.currentTime = 0;
+          if (isPlaying) audioEl.play().catch(() => {});
+        }
+      }
+    }
+
+    exportHorizontalBtn.addEventListener('click', () => exportVideo('horizontal'));
+    exportReelBtn.addEventListener('click', () => exportVideo('reel'));
+
+    // =========================================================================
+    // Renderizado
+    // =========================================================================
+    function getSegment(t) {
+      for (const seg of TIMELINE) {
+        if (t >= seg.start && t < seg.end) return seg;
+      }
+      return TIMELINE[TIMELINE.length - 1];
+    }
+
+    function drawPlaceholder(targetCtx, label, x, y, w, h, color = '#2b3240') {
+      targetCtx.save();
+      targetCtx.fillStyle = color;
+      targetCtx.fillRect(x, y, w, h);
+      targetCtx.strokeStyle = '#ff6b9d';
+      targetCtx.lineWidth = 3;
+      targetCtx.setLineDash([8, 6]);
+      targetCtx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      targetCtx.setLineDash([]);
+      targetCtx.fillStyle = '#ffffff';
+      targetCtx.font = 'bold 22px system-ui, sans-serif';
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(label, x + w / 2, y + h / 2);
+      targetCtx.restore();
+    }
+
+    function drawTintedToMain(drawCallback, tintColor, tintAlpha) {
+      tintCtx.setTransform(1, 0, 0, 1, 0, 0);
+      tintCtx.clearRect(0, 0, format.width, format.height);
+      tintCtx.globalCompositeOperation = 'source-over';
+      tintCtx.globalAlpha = 1;
+      applyView(tintCtx);
+      drawCallback(tintCtx);
+      tintCtx.setTransform(1, 0, 0, 1, 0, 0);
+
+      if (tintAlpha > 0) {
+        tintCtx.globalCompositeOperation = 'source-atop';
+        tintCtx.fillStyle = tintColor;
+        tintCtx.globalAlpha = tintAlpha;
+        tintCtx.fillRect(0, 0, format.width, format.height);
+        tintCtx.globalCompositeOperation = 'source-over';
+        tintCtx.globalAlpha = 1;
+      }
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(tintCanvas, 0, 0);
+      ctx.restore();
+    }
+
+    // Capa 1: Fondo (cambia con cada escena)
+    // Se dibuja una sola vez por escena y se reutiliza: el desenfoque es lo más lento
+    function drawBackground(sceneCfg) {
+      const img = assets[sceneCfg.bg];
+      let cached = bgCache[sceneCfg.bg];
+      if (!cached || cached.img !== img) {
+        cached = bgCache[sceneCfg.bg] = { img, canvas: paintBackground(sceneCfg, img) };
+      }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(cached.canvas, 0, 0);
+      ctx.restore();
+    }
+
+    function paintBackground(sceneCfg, img) {
+      const { width, height } = format;
+      const bgCanvas = document.createElement('canvas');
+      bgCanvas.width = width;
+      bgCanvas.height = height;
+      const bg = bgCanvas.getContext('2d');
+
+      if (img) {
+        const blur = sceneCfg.bgBlur * (Math.min(width, height) / CONFIG.height);
+        const pad = blur * 2;
+        const scale = Math.max((width + pad * 2) / img.width, (height + pad * 2) / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        const x = Math.min(-pad, Math.max(width + pad - w, width / 2 - w * view.bgFocusX));
+        bg.filter = `blur(${blur}px) brightness(${sceneCfg.bgBrightness})`;
+        bg.drawImage(img, x, (height - h) / 2, w, h);
+        bg.filter = 'none';
+      } else {
+        drawPlaceholder(bg, sceneCfg.bg, 0, 0, width, height, '#18202c');
+      }
+
+      bg.fillStyle = sceneCfg.tintColor;
+      bg.globalAlpha = sceneCfg.tintAlpha * 0.4;
+      bg.fillRect(0, 0, width, height);
+      return bgCanvas;
+    }
+
+    // Capa 2: Hombre completo (cambia con cada escena, solo respiración)
+    function drawHombre(sceneCfg, t) {
+      const h = CONFIG.hombre;
+      const key = sceneCfg.hombre;
+      const img = assets[key];
+      const off = CONFIG.hombreOffsets[key] || { x: 0, y: 0, scale: 1 };
+
+      const phase = (t / h.breathCycle) * Math.PI * 2;
+      const breath = (Math.sin(phase) + 1) / 2;
+      const scaleY = h.breathMin + (h.breathMax - h.breathMin) * breath;
+      const anchorX = (h.xMin + h.xMax) / 2 + h.offsetX + off.x;
+      const anchorY = CONFIG.height + h.offsetY + off.y;
+      const boxW = h.xMax - h.xMin;
+      const boxH = CONFIG.height - h.headY;
+
+      drawTintedToMain((target) => {
+        target.save();
+        target.translate(anchorX, anchorY);
+        target.scale(1, scaleY);
+
+        if (img) {
+          const scale = (boxH / img.height) * off.scale;
+          const drawW = img.width * scale;
+          const drawH = img.height * scale;
+          target.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+        } else {
+          drawPlaceholder(target, key, -boxW / 2, -boxH, boxW, boxH, '#253042');
+        }
+        target.restore();
+      }, sceneCfg.tintColor, sceneCfg.tintAlpha);
+    }
+
+    // Capa 3: Chica
+    function getChicaRect(seg, img) {
+      const pOff = CONFIG.poseOffsets[seg.sprite] || { x: 0, y: 0, scale: 1 };
+
+      if (seg.side === 'LEFT') {
+        const cfg = CONFIG.chicaLeft;
+        const boxW = cfg.xMax - cfg.xMin;
+        const boxH = CONFIG.height - cfg.headY;
+        const anchorX = (cfg.xMin + cfg.xMax) / 2 + cfg.offsetX + pOff.x + view.chicaLeftX;
+        const anchorY = CONFIG.height + cfg.offsetY + pOff.y;
+        const w = img ? (boxH / img.height) * img.width * pOff.scale : boxW * pOff.scale;
+        const h = boxH * pOff.scale;
+        return { anchorX, anchorY, drawW: w, drawH: h };
+      } else {
+        const cfg = CONFIG.chicaRight;
+        const maxW = cfg.maxReachX - cfg.bodyXMin;
+        const boxH = CONFIG.height - cfg.headY;
+        const anchorX = (cfg.bodyXMin + cfg.bodyXMax) / 2 + cfg.offsetX + pOff.x + view.chicaRightX;
+        const anchorY = CONFIG.height + cfg.offsetY + pOff.y;
+        if (img) {
+          const scaleByH = boxH / img.height;
+          const scale = Math.min(scaleByH, maxW / img.width) * pOff.scale;
+          return { anchorX, anchorY, drawW: img.width * scale, drawH: img.height * scale };
+        }
+        return { anchorX, anchorY, drawW: (cfg.bodyXMax - cfg.bodyXMin) * pOff.scale, drawH: boxH * pOff.scale };
+      }
+    }
+
+    function getScene3FlashState(t) {
+      const s3 = CONFIG.scene3;
+      const localT = t - 4.79;
+      if (localT < 0 || t >= 6.71) return { active: false, shotIndex: -1 };
+      const shotIndex = Math.floor(localT / s3.flashInterval);
+      const inShot = localT % s3.flashInterval;
+      return { active: inShot < s3.flashDuration, shotIndex };
+    }
+
+    function drawChica(seg, t, sceneCfg) {
+      const img = assets[seg.sprite];
+      const rect = getChicaRect(seg, img);
+      const m = CONFIG.chicaMotion;
+
+      const phase = (t / m.cycle) * Math.PI * 2;
+      const wave = Math.sin(phase);
+      const scaleY = 1 + wave * (m.scaleYMax - 1);
+      const scaleX = 1 / scaleY;
+      const rotRad = (Math.cos(phase) * m.rotDeg * Math.PI) / 180;
+
+      let recoilX = 0;
+      const flash = getScene3FlashState(t);
+      if (seg.scene === 3 && flash.active) {
+        recoilX = seg.flip ? CONFIG.scene3.recoilPx : -CONFIG.scene3.recoilPx;
+      }
+
+      drawTintedToMain((target) => {
+        target.save();
+        target.translate(rect.anchorX + recoilX, rect.anchorY);
+        target.rotate(rotRad);
+        target.scale(seg.flip ? -scaleX : scaleX, scaleY);
+
+        if (img) {
+          target.drawImage(img, -rect.drawW / 2, -rect.drawH, rect.drawW, rect.drawH);
+        } else {
+          drawPlaceholder(target, seg.sprite, -rect.drawW / 2, -rect.drawH, rect.drawW, rect.drawH, '#3b2538');
+        }
+        target.restore();
+      }, sceneCfg.tintColor, sceneCfg.tintAlpha);
+
+      return { rect, rotRad, scaleX, scaleY, recoilX, flash };
+    }
+
+    // Capa 4: Efectos
+    function pseudoRandom(seed) {
+      const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+      return x - Math.floor(x);
+    }
+
+    function drawMuzzleFlash(seg, info) {
+      if (!info.flash.active) return;
+      const s3 = CONFIG.scene3;
+      const { rect, rotRad, scaleX, scaleY, recoilX, flash } = info;
+
+      const localX = -rect.drawW / 2 + rect.drawW * s3.muzzleNormX + s3.muzzleOffsetX;
+      const localY = -rect.drawH + rect.drawH * s3.muzzleNormY + s3.muzzleOffsetY;
+
+      const randRot = (pseudoRandom(flash.shotIndex) - 0.5) * Math.PI * 2;
+      const randScale = 0.75 + pseudoRandom(flash.shotIndex + 19) * 0.7;
+
+      ctx.save();
+      ctx.translate(rect.anchorX + recoilX, rect.anchorY);
+      ctx.rotate(rotRad);
+      ctx.scale(seg.flip ? -scaleX : scaleX, scaleY);
+      ctx.translate(localX, localY);
+      ctx.rotate(randRot);
+      ctx.scale(randScale, randScale);
+
+      const spikes = 7;
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? 52 : 16;
+        const a = (i * Math.PI) / spikes;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#fff5a6';
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ff7b1c';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawScene4Hearts(t) {
+      const img = assets.heart;
+      const s4 = CONFIG.scene4;
+      const localT = t - 6.71;
+      if (!img || localT < 0 || t > CONFIG.duration) return;
+
+      const age = localT % s4.heartInterval;
+      if (age > s4.heartDuration) return;
+
+      const progress = age / s4.heartDuration;
+      const w = s4.heartWidth;
+      const h = w * (img.height / img.width);
+      const x = s4.heartX + view.chicaLeftX;
+      const y = s4.heartY - progress * s4.heartRisePx;
+
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+      ctx.restore();
+    }
+
+    function render(t) {
+      const seg = getSegment(t);
+      const sceneCfg = CONFIG.scenes[seg.scene];
+
+      view = format[seg.scene] || format.default;
+      applyView(ctx);
+
+      // 1. Fondo (cambia por escena)
+      drawBackground(sceneCfg);
+      // 2. Hombre completo (cambia por escena)
+      drawHombre(sceneCfg, t);
+      // 3. Chica
+      const chicaInfo = drawChica(seg, t, sceneCfg);
+      // 4. Efectos
+      if (seg.scene === 3) drawMuzzleFlash(seg, chicaInfo);
+      if (seg.scene === 4) drawScene4Hearts(t);
+
+      sceneLabel.textContent = `Escena ${seg.scene}`;
+      timeLabel.textContent = `${t.toFixed(2)} / ${CONFIG.duration.toFixed(2)} s`;
+      scrubber.value = t.toFixed(2);
+    }
+
+    function loop(timestamp) {
+      if (lastTimestamp === null) lastTimestamp = timestamp;
+      const dt = (timestamp - lastTimestamp) / 1000;
+      lastTimestamp = timestamp;
+
+      if (isPlaying) {
+        currentTime += dt;
+        if (currentTime >= CONFIG.duration) {
+          currentTime = currentTime % CONFIG.duration;
+          if (hasAudio) {
+            audioEl.currentTime = currentTime;
+            audioEl.play().catch(() => {});
+          }
+        }
+      }
+
+      // Durante la exportación, encodeVideo() dibuja los fotogramas
+      if (!isExporting) render(currentTime);
+      requestAnimationFrame(loop);
+    }
+
+    setFormat('horizontal');
+    autoLoadAssets();
+    render(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
