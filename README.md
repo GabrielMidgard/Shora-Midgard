@@ -1,6 +1,6 @@
 # Shora & Midgard — Animación 2D
 
-Animación 2D de 9.7 segundos hecha con HTML, Canvas y JavaScript puro, sin librerías ni dependencias. Se ve en el navegador y se exporta a MP4 con un botón, en horizontal o como reel vertical.
+Animación 2D de 9.7 segundos hecha con HTML, Canvas y JavaScript puro, sin librerías ni dependencias. Se ve en el navegador y se exporta a MP4 con un botón, en horizontal, como reel vertical o cuadrado.
 
 ## Cómo correrlo
 
@@ -37,6 +37,7 @@ Abre la dirección que aparece en la terminal, normalmente <http://localhost:876
 | **Marca de agua** | Pone el logo arriba a la derecha, arriba a la izquierda o lo quita. Lo que ves en la vista previa es lo que sale en el video. |
 | **Generar video horizontal (16:9)** | Descarga un MP4 de 1920×1080. |
 | **Generar reel vertical (9:16)** | Descarga un MP4 de 1080×1920. |
+| **Generar video cuadrado (1:1)** | Descarga un MP4 de 1080×1080 para publicaciones de Instagram. |
 | **Barra de tiempo** | Salta a cualquier momento. Al lado se ven la escena y el tiempo actual. |
 
 Los videos salen a 60 fps con audio y se guardan en la carpeta de descargas.
@@ -84,9 +85,9 @@ Los personajes se dibujan primero en un canvas auxiliar para teñirlos con el co
 
 Como el resultado depende solo de `t`, el mismo código sirve para reproducir, mover la barra de tiempo y exportar.
 
-### Formato horizontal y reel
+### Formatos horizontal, reel y cuadrado
 
-Los personajes se colocan siempre en un espacio de 1280×720. `CONFIG.formats` define una cámara por escena que decide qué parte de ese espacio se ve. El reel no es un recorte del horizontal: acerca la cámara, mueve a Shora hacia Midgard y elige qué parte del fondo mostrar.
+Los personajes se colocan siempre en un espacio de 1280×720. `CONFIG.formats` define una cámara por escena que decide qué parte de ese espacio se ve. El reel y el cuadrado no son recortes del horizontal: acercan la cámara, mueven a Shora hacia Midgard y eligen qué parte del fondo mostrar.
 
 ### Exportación a MP4
 
@@ -109,6 +110,6 @@ Todo se ajusta al inicio del script de `animacion.html`:
 | Fondo, tinte y desenfoque por escena | `CONFIG.scenes` |
 | Tamaño, posición y ritmo de los corazones | `CONFIG.scene4` |
 | Opacidad, tamaño y margen de la marca de agua | `CONFIG.watermark` |
-| Encuadre del reel | `CONFIG.formats.reel` |
+| Encuadre del reel y del cuadrado | `CONFIG.formats.reel` y `CONFIG.formats.square` |
 
-En el reel, baja `camW` para ver más grandes a los personajes o súbelo para alejarlos. `camX` mueve la cámara a los lados.
+En ambos, baja `camW` para ver más grandes a los personajes o súbelo para alejarlos. `camX` mueve la cámara a los lados.

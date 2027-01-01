@@ -177,6 +177,7 @@
 
     <button id="exportHorizontalBtn">Generar video horizontal (16:9)</button>
     <button id="exportReelBtn">Generar reel vertical (9:16)</button>
+    <button id="exportSquareBtn">Generar video cuadrado (1:1)</button>
 
     <div class="timeline-box">
       <span id="sceneLabel">Escena 1</span>
@@ -332,6 +333,13 @@
           2: { camX: 450, camW: 500, chicaLeftX: 325, chicaRightX: -85, bgFocusX: 0.25 },
           3: { camX: 440, camW: 520, chicaLeftX: 355, chicaRightX: -125, bgFocusX: 0.27 },
           4: { camX: 278, camW: 510, chicaLeftX: 15, chicaRightX: 0, bgFocusX: 0.5 }
+        },
+        square: {
+          width: 1080, height: 1080, fileName: 'animacion_midgard_shora_cuadrado',
+          1: { camX: 230, camW: 700, chicaLeftX: 0,   chicaRightX: 0,   bgFocusX: 0.28 },
+          2: { camX: 350, camW: 700, chicaLeftX: 250, chicaRightX: -10, bgFocusX: 0.25 },
+          3: { camX: 360, camW: 700, chicaLeftX: 300, chicaRightX: -80, bgFocusX: 0.27 },
+          4: { camX: 230, camW: 700, chicaLeftX: 0,   chicaRightX: 0,   bgFocusX: 0.5 }
         }
       },
 
@@ -340,7 +348,8 @@
       watermark: {
         opacity: 0.5,
         horizontal: { size: 170, marginX: 36, marginY: 32 },
-        reel:       { size: 190, marginX: 40, marginY: 220 }
+        reel:       { size: 190, marginX: 40, marginY: 220 },
+        square:     { size: 140, marginX: 28, marginY: 28 }
       },
 
       // Escenas: aquí se define qué fondo y qué hombre van en cada escena
@@ -407,7 +416,7 @@
       }
       for (const key of Object.keys(bgCache)) delete bgCache[key];
       stageWrap.style.aspectRatio = `${format.width} / ${format.height}`;
-      stageWrap.style.maxWidth = format.height > format.width
+      stageWrap.style.maxWidth = format.height >= format.width
         ? `calc(80vh * ${format.width / format.height})`
         : '';
     }
@@ -433,6 +442,7 @@
     const restartBtn = document.getElementById('restartBtn');
     const exportHorizontalBtn = document.getElementById('exportHorizontalBtn');
     const exportReelBtn = document.getElementById('exportReelBtn');
+    const exportSquareBtn = document.getElementById('exportSquareBtn');
     const watermarkSelect = document.getElementById('watermarkSelect');
     const exportInfo = document.getElementById('exportInfo');
     const scrubber = document.getElementById('scrubber');
@@ -776,6 +786,7 @@
 
     exportHorizontalBtn.addEventListener('click', () => exportVideo('horizontal'));
     exportReelBtn.addEventListener('click', () => exportVideo('reel'));
+    exportSquareBtn.addEventListener('click', () => exportVideo('square'));
 
     // =========================================================================
     // Renderizado
